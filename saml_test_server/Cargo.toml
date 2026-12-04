@@ -34,6 +34,6 @@ driftwood = { workspace = true }
 tera = { workspace = true }
 sha-1 = { workspace = true }
 tokio = { workspace = true, features = ["fs", "rt-multi-thread", "macros"] }
-x509-cert = "0.2.5"
+x509-cert = "0.3.1"
 rsa = { version = "0.9.10", features = ["sha1", "sha2", "serde"] }
 clap = { version = "4.5.60", features = ["derive", "env"] }
