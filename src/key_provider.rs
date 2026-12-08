@@ -12,7 +12,7 @@ use crate::{
 #[derive(Clone, Debug)]
 pub enum EncryptionPublicKey {
     /// RSA public key used for key transport (for example RSA-OAEP variants).
-    Rsa(rsa::RsaPublicKey),
+    Rsa(rsa::PublicKey),
     // TODO - Add support for EC keys (for example ECDH-ES variants).
 }
 

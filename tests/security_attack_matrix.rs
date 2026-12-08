@@ -336,7 +336,11 @@ async fn rejects_attack_matrix_in_safe_mode() {
     assert!(!saml_rs::security::unsigned_authn_requests_allowed());
     assert!(!saml_rs::security::unknown_service_providers_allowed());
 
-    let signing_key: Arc<SamlSigningKey> = Arc::new(saml_rs::sign::generate_private_key().into());
+    let signing_key: Arc<SamlSigningKey> = Arc::new(
+        saml_rs::sign::generate_private_key()
+            .expect("failed to generate test private key")
+            .into(),
+    );
 
     let signed =
         saml_rs::sign::sign_data(SigningAlgorithm::RsaSha1, &signing_key, b"downgrade-check");
@@ -377,7 +381,11 @@ async fn danger_mode_requires_explicit_unlock_and_only_relaxes_selected_controls
     assert!(saml_rs::security::unsigned_authn_requests_allowed());
     assert!(saml_rs::security::unknown_service_providers_allowed());
 
-    let signing_key: Arc<SamlSigningKey> = Arc::new(saml_rs::sign::generate_private_key().into());
+    let signing_key: Arc<SamlSigningKey> = Arc::new(
+        saml_rs::sign::generate_private_key()
+            .expect("failed to generate test private key")
+            .into(),
+    );
 
     let signed =
         saml_rs::sign::sign_data(SigningAlgorithm::RsaSha1, &signing_key, b"downgrade-check")

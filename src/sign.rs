@@ -28,11 +28,11 @@ use k256::pkcs8::{
 };
 use log::debug;
 use log::error;
-use rsa::RsaPrivateKey;
-use rsa::RsaPublicKey;
+use rsa::PrivateKey;
+use rsa::PublicKey;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs1v15::Pkcs1v15Sign;
-use rsa::rand_core;
+use rsa::pkcs8::{DecodePrivateKey as _, DecodePublicKey as _};
 use sha1::Digest as _;
 use std::fmt;
 use std::path::Path;
@@ -154,38 +154,47 @@ pub enum KeyEncryptionAlgorithm {
 }
 
 impl KeyEncryptionAlgorithm {
-    /// Gets the padding scheme for a given key encryption algorithm
-    pub fn as_rsa_padding(&self) -> Option<Box<rsa::Oaep>> {
-        match self {
-            Self::RSA_OAEP_512 => Some(Box::new(rsa::Oaep::new::<sha2::Sha512>())),
-            Self::RSA_OAEP_384 => Some(Box::new(rsa::Oaep::new::<sha2::Sha384>())),
-            Self::RSA_OAEP_256 => Some(Box::new(rsa::Oaep::new::<sha2::Sha256>())),
-            Self::RSA_OAEP => Some(Box::new(rsa::Oaep::new::<sha1::Sha1>())),
-            _ => None, // For unsupported algorithms, return None
-        }
-    }
-
     /// Encrypts data using this key encryption algorithm and the provided public key.
     pub fn encrypt_rsa(
         self,
         data: &[u8],
-        public_key: &rsa::RsaPublicKey,
+        public_key: &rsa::PublicKey,
     ) -> Result<Vec<u8>, rsa::Error> {
-        let mut rng = aes_gcm::aead::OsRng;
-        let padding = *self.as_rsa_padding().ok_or(rsa::Error::InvalidArguments)?;
-        let encrypted_data = public_key.encrypt(&mut rng, padding, data)?;
-
-        Ok(encrypted_data)
+        let mut rng = rand::rng();
+        match self {
+            Self::RSA_OAEP => public_key.encrypt(&mut rng, rsa::Oaep::<sha1::Sha1>::new(), data),
+            Self::RSA_OAEP_256 => {
+                public_key.encrypt(&mut rng, rsa::Oaep::<sha2::Sha256>::new(), data)
+            }
+            Self::RSA_OAEP_384 => {
+                public_key.encrypt(&mut rng, rsa::Oaep::<sha2::Sha384>::new(), data)
+            }
+            Self::RSA_OAEP_512 => {
+                public_key.encrypt(&mut rng, rsa::Oaep::<sha2::Sha512>::new(), data)
+            }
+            _ => Err(rsa::Error::InvalidArguments),
+        }
     }
 
     /// Decrypts data
     pub fn decrypt_rsa(
         &self,
         encrypted_data: &[u8],
-        private_key: &rsa::RsaPrivateKey,
+        private_key: &rsa::PrivateKey,
     ) -> Result<Vec<u8>, rsa::Error> {
-        let oaep = *self.as_rsa_padding().ok_or(rsa::Error::InvalidArguments)?;
-        private_key.decrypt(oaep, encrypted_data)
+        match self {
+            Self::RSA_OAEP => private_key.decrypt(rsa::Oaep::<sha1::Sha1>::new(), encrypted_data),
+            Self::RSA_OAEP_256 => {
+                private_key.decrypt(rsa::Oaep::<sha2::Sha256>::new(), encrypted_data)
+            }
+            Self::RSA_OAEP_384 => {
+                private_key.decrypt(rsa::Oaep::<sha2::Sha384>::new(), encrypted_data)
+            }
+            Self::RSA_OAEP_512 => {
+                private_key.decrypt(rsa::Oaep::<sha2::Sha512>::new(), encrypted_data)
+            }
+            _ => Err(rsa::Error::InvalidArguments),
+        }
     }
 
     /// Returns the URI for this algorithm
@@ -456,7 +465,7 @@ pub enum VerificationKey {
     /// No key material available.
     None,
     /// RSA public key.
-    Rsa(RsaPublicKey),
+    Rsa(PublicKey),
     /// ECDSA P-256 verifying key.
     EcDsa256(VerifyingKey),
 }
@@ -616,7 +625,7 @@ pub fn verify_data_with_cert(
     let digest_algorithm = rsa_digest_for_signing(signing_algorithm)?;
     let padding = rsa_pkcs1v15_padding(signing_algorithm)?;
 
-    let public_key = RsaPublicKey::from_public_key_der(&spki_der)?;
+    let public_key = PublicKey::from_public_key_der(&spki_der)?;
 
     let digest = digest_algorithm.hash(bytes_to_verify)?;
     match public_key.verify(padding, &digest, signature) {
@@ -634,7 +643,7 @@ pub enum SamlSigningKey {
     #[default]
     None,
     /// RSA signing key
-    Rsa(RsaPrivateKey),
+    Rsa(PrivateKey),
     /// ECDSA P-256 signing key
     EcDsa256(SigningKey),
 }
@@ -649,10 +658,10 @@ impl TryFrom<&str> for SamlSigningKey {
 impl SamlSigningKey {
     /// Load a key from a PEM
     pub fn from_pem(pem_data: &str) -> Result<Self, SamlError> {
-        if let Ok(key) = RsaPrivateKey::from_pkcs1_pem(pem_data) {
+        if let Ok(key) = PrivateKey::from_pkcs1_pem(pem_data) {
             return Ok(SamlSigningKey::Rsa(key));
         }
-        if let Ok(key) = RsaPrivateKey::from_pkcs8_pem(pem_data) {
+        if let Ok(key) = PrivateKey::from_pkcs8_pem(pem_data) {
             return Ok(SamlSigningKey::Rsa(key));
         }
         if let Ok(key) = SigningKey::from_pkcs8_pem(pem_data) {
@@ -665,8 +674,8 @@ impl SamlSigningKey {
 
     /// Load a PEM-encoded RSA private key file
     pub fn rsa_from_pem(pem_data: &str) -> Result<Self, SamlError> {
-        RsaPrivateKey::from_pkcs1_pem(pem_data)
-            .or_else(|_| RsaPrivateKey::from_pkcs8_pem(pem_data))
+        PrivateKey::from_pkcs1_pem(pem_data)
+            .or_else(|_| PrivateKey::from_pkcs8_pem(pem_data))
             .map(SamlSigningKey::Rsa)
             .map_err(|error| {
                 SamlError::Decoding(format!(
@@ -697,14 +706,14 @@ impl SamlSigningKey {
     pub fn to_verification_key(&self) -> Option<VerificationKey> {
         match self {
             SamlSigningKey::None => None,
-            SamlSigningKey::Rsa(key) => Some(VerificationKey::Rsa(RsaPublicKey::from(key))),
+            SamlSigningKey::Rsa(key) => Some(VerificationKey::Rsa(PublicKey::from(key))),
             SamlSigningKey::EcDsa256(key) => Some(VerificationKey::EcDsa256(*key.verifying_key())),
         }
     }
 }
 
-impl From<RsaPrivateKey> for SamlSigningKey {
-    fn from(key: RsaPrivateKey) -> Self {
+impl From<PrivateKey> for SamlSigningKey {
+    fn from(key: PrivateKey) -> Self {
         SamlSigningKey::Rsa(key)
     }
 }
@@ -712,10 +721,10 @@ impl From<RsaPrivateKey> for SamlSigningKey {
 impl From<Vec<u8>> for SamlSigningKey {
     fn from(pem_data: Vec<u8>) -> Self {
         let pem = std::str::from_utf8(&pem_data).unwrap_or("");
-        if let Ok(key) = RsaPrivateKey::from_pkcs1_pem(pem) {
+        if let Ok(key) = PrivateKey::from_pkcs1_pem(pem) {
             return SamlSigningKey::Rsa(key);
         }
-        if let Ok(key) = RsaPrivateKey::from_pkcs8_pem(pem) {
+        if let Ok(key) = PrivateKey::from_pkcs8_pem(pem) {
             return SamlSigningKey::Rsa(key);
         }
         if let Ok(key) = SigningKey::from_pkcs8_pem(pem) {
@@ -727,8 +736,7 @@ impl From<Vec<u8>> for SamlSigningKey {
 }
 
 /// Generates a private key for testing purposes
-pub fn generate_private_key() -> RsaPrivateKey {
-    let mut rng = rand_core::OsRng;
-    #[allow(clippy::expect_used)] // because... we only use this in debug, right?
-    RsaPrivateKey::new(&mut rng, 2048).expect("failed to generate private key")
+pub fn generate_private_key() -> Result<PrivateKey, rsa::Error> {
+    let mut rng = rand::rng();
+    PrivateKey::new(&mut rng, 2048)
 }

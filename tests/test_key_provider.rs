@@ -3,10 +3,12 @@ use saml_rs::sign::{SamlSigningKey, SigningAlgorithm};
 
 #[test]
 fn in_memory_key_provider_resolves_defaults_and_named_keys() {
-    let signing_key = SamlSigningKey::from(saml_rs::sign::generate_private_key());
+    let signing_key = SamlSigningKey::from(
+        saml_rs::sign::generate_private_key().expect("failed to generate test private key"),
+    );
 
-    let encryption_key = EncryptionPublicKey::Rsa(rsa::RsaPublicKey::from(
-        &saml_rs::sign::generate_private_key(),
+    let encryption_key = EncryptionPublicKey::Rsa(rsa::PublicKey::from(
+        &saml_rs::sign::generate_private_key().expect("failed to generate test private key"),
     ));
 
     let provider = KeyService::builder()

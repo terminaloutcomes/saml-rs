@@ -150,3 +150,15 @@ impl From<Utf8Error> for SamlError {
         SamlError::Encoding(format!("UTF-8 decoding error: {err}"))
     }
 }
+
+impl From<aes::cipher::InvalidLength> for SamlError {
+    fn from(_: aes::cipher::InvalidLength) -> Self {
+        SamlError::InvalidKeyLength("Invalid AES key or IV length".to_string())
+    }
+}
+
+impl From<rsa::pkcs8::spki::Error> for SamlError {
+    fn from(error: rsa::pkcs8::spki::Error) -> Self {
+        SamlError::Key(format!("SPKI handling error: {error}"))
+    }
+}

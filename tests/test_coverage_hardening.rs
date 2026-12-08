@@ -14,7 +14,7 @@ use certkit::cert::params::{CertificationRequestInfo, DistinguishedName};
 use chrono::{DateTime, NaiveDate, Utc};
 use k256::ecdsa::SigningKey;
 use log::debug;
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use rsa::pkcs1v15::Pkcs1v15Sign;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey};
 use saml_rs::assertion::AssertionAttribute;
@@ -39,9 +39,9 @@ fn fixed_datetime() -> DateTime<Utc> {
     )
 }
 
-fn generate_valid_signing_material(common_name: &str) -> (RsaPrivateKey, Certificate) {
-    let privkey = rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048)
-        .expect("failed to generate RSA private key");
+fn generate_valid_signing_material(common_name: &str) -> (PrivateKey, Certificate) {
+    let privkey =
+        rsa::PrivateKey::new(&mut rand::rng(), 2048).expect("failed to generate RSA private key");
     let privkey_pem = privkey
         .to_pkcs8_pem(rsa::pkcs8::LineEnding::CRLF)
         .expect("failed to encode private key to PEM");
@@ -287,7 +287,11 @@ fn response_builder_rejects_bad_inputs_and_builds_unsigned_responses() {
 
 #[test]
 fn signing_roundtrip_sha256_detects_tamper_and_conversion_fallbacks() {
-    let signing_key: Arc<SamlSigningKey> = Arc::new(generate_private_key().into());
+    let signing_key: Arc<SamlSigningKey> = Arc::new(
+        generate_private_key()
+            .expect("failed to generate test private key")
+            .into(),
+    );
 
     let signed = saml_rs::sign::sign_data(SigningAlgorithm::RsaSha256, &signing_key, b"integrity")
         .expect("signing should succeed with valid key and algorithm");
@@ -392,7 +396,9 @@ fn verify_data_with_cert_rsa_sha256_roundtrip_and_tamper() {
 
 #[test]
 fn signing_roundtrip_ecdsa_sha256_detects_tamper() {
-    let signing_key = SamlSigningKey::EcDsa256(SigningKey::random(&mut rsa::rand_core::OsRng));
+    let signing_key = SamlSigningKey::EcDsa256(SigningKey::random(
+        &mut k256::elliptic_curve::rand_core::OsRng,
+    ));
     let signing_key: Arc<SamlSigningKey> = Arc::new(signing_key);
 
     let signed = saml_rs::sign::sign_data(
@@ -768,7 +774,7 @@ pub async fn load_key_from_filename_async(key_filename: &str) -> Result<Vec<u8>,
     let pkey_buffer = fs::read_to_string(key_filename).await?;
 
     debug!("key:  {}", key_filename);
-    let keypair = match RsaPrivateKey::from_pkcs8_pem(&pkey_buffer) {
+    let keypair = match PrivateKey::from_pkcs8_pem(&pkey_buffer) {
         Ok(value) => value,
         Err(error) => {
             return Err(SamlError::other(format!(

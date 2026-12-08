@@ -279,7 +279,7 @@ impl Default for EncryptedAssertion {
 /// 5. Build EncryptedAssertion with encrypted data and key info
 pub fn encrypt_assertion(
     assertion_bytes: &[u8],
-    public_key: &rsa::RsaPublicKey,
+    public_key: &rsa::PublicKey,
     key_enc_algo: KeyEncryptionAlgorithm,
     content_enc_algo: ContentEncryptionAlgorithm,
 ) -> Result<EncryptedAssertion, SamlError> {
@@ -370,7 +370,7 @@ pub fn encrypt_assertion(
 /// 6. Return the decrypted assertion bytes
 pub fn decrypt_assertion(
     encrypted_assertion_xml: &[u8],
-    private_key: &rsa::RsaPrivateKey,
+    private_key: &rsa::PrivateKey,
 ) -> Result<Vec<u8>, SamlError> {
     // Parse the EncryptedAssertion
     let encrypted_assertion =

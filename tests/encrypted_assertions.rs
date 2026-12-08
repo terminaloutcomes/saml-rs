@@ -1,5 +1,4 @@
-use aes_gcm::aead::OsRng;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 use saml_rs::{
     content_encryption,
     encrypted_assertion::*,
@@ -37,8 +36,9 @@ fn test_encrypted_assertion_with_key_info() {
 #[test]
 fn test_encrypt_decrypt_roundtrip() {
     // Generate RSA key pair using cryptographically secure RNG
-    let private_key = RsaPrivateKey::new(&mut OsRng, 2048).expect("Failed to generate private key");
-    let public_key = RsaPublicKey::from(&private_key);
+    let private_key =
+        PrivateKey::new(&mut rand::rng(), 2048).expect("Failed to generate private key");
+    let public_key = PublicKey::from(&private_key);
 
     // Create a simple SAML assertion
     let original_assertion = r#"<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="test-id" Version="2.0" IssueInstant="2024-01-01T00:00:00Z">
@@ -116,4 +116,38 @@ fn test_a256cbc_hs512_rejects_tag_tampering() {
     let payload_without_iv = &packed[16..];
     let result = content_encryption::decrypt_a256cbs_hs512(payload_without_iv, &key, &iv);
     assert!(result.is_err(), "tampered tag must be rejected");
+}
+
+#[test]
+fn rsa_oaep_variants_roundtrip_and_reject_unsupported_algorithm() {
+    let private_key =
+        PrivateKey::new(&mut rand::rng(), 2048).expect("failed to generate RSA test key");
+    let public_key = PublicKey::from(&private_key);
+    let plaintext = b"content encryption key";
+    for algorithm in [
+        KeyEncryptionAlgorithm::RSA_OAEP,
+        KeyEncryptionAlgorithm::RSA_OAEP_256,
+        KeyEncryptionAlgorithm::RSA_OAEP_384,
+        KeyEncryptionAlgorithm::RSA_OAEP_512,
+    ] {
+        let ciphertext = algorithm
+            .encrypt_rsa(plaintext, &public_key)
+            .expect("RSA OAEP encryption should succeed");
+        assert_eq!(
+            algorithm
+                .decrypt_rsa(&ciphertext, &private_key)
+                .expect("RSA OAEP decryption should succeed"),
+            plaintext,
+            "OAEP roundtrip failed for {algorithm:?}",
+        );
+    }
+    let unsupported = KeyEncryptionAlgorithm::ECDH_ES_AES_KW_128;
+    assert!(matches!(
+        unsupported.encrypt_rsa(plaintext, &public_key),
+        Err(rsa::Error::InvalidArguments)
+    ));
+    assert!(matches!(
+        unsupported.decrypt_rsa(plaintext, &private_key),
+        Err(rsa::Error::InvalidArguments)
+    ));
 }

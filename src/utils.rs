@@ -1,7 +1,7 @@
 //! Extensions for things and generic utilities
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 
 /// Extensions for [chrono::DateTime] for nicer functionality
 pub trait DateTimeUtils {
@@ -39,11 +39,11 @@ pub fn to_hex_string(bytes: &[u8], join: Option<&str>) -> String {
 }
 
 /// Generates a new RSA key pair for testing purposes.
-pub fn generate_test_keypair() -> Result<(RsaPrivateKey, RsaPublicKey), rsa::errors::Error> {
-    let mut rng = aes_gcm::aead::OsRng;
+pub fn generate_test_keypair() -> Result<(PrivateKey, PublicKey), rsa::errors::Error> {
+    let mut rng = rand::rng();
     let bits = 2048;
-    let priv_key = RsaPrivateKey::new(&mut rng, bits)?;
-    let pub_key = RsaPublicKey::from(&priv_key);
+    let priv_key = PrivateKey::new(&mut rng, bits)?;
+    let pub_key = PublicKey::from(&priv_key);
 
     Ok((priv_key, pub_key))
 }

@@ -12,7 +12,7 @@ use aes::{Aes128, Aes256};
 use aes_gcm::aead::Aead;
 use aes_gcm::{Aes128Gcm, Aes256Gcm, Nonce};
 use cbc::{Decryptor, Encryptor};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit as _, Mac};
 use rand::RngExt;
 use sha2::Sha256;
 use sha2::Sha512;
@@ -137,8 +137,9 @@ pub fn encrypt_a128gcm(data: &[u8], key: &[u8], nonce: &[u8]) -> Result<Vec<u8>,
     let cipher = <Aes128Gcm as aes_gcm::aead::KeyInit>::new_from_slice(key).map_err(|error| {
         SamlError::AesCbcEncryption(format!("A128GCM key init error: {}", error))
     })?;
-    let nonce_ref = Nonce::from_slice(nonce);
-    let ciphertext = cipher.encrypt(nonce_ref, data).map_err(|error| {
+    let nonce_ref =
+        Nonce::from(<[u8; 12]>::try_from(nonce).map_err(|_| SamlError::InvalidIvLength(12))?);
+    let ciphertext = cipher.encrypt(&nonce_ref, data).map_err(|error| {
         SamlError::AesCbcEncryption(format!("A128GCM encryption error: {}", error))
     })?;
 
@@ -162,8 +163,9 @@ pub fn encrypt_a256gcm(data: &[u8], key: &[u8], nonce: &[u8]) -> Result<Vec<u8>,
     let cipher = <Aes256Gcm as aes_gcm::aead::KeyInit>::new_from_slice(key).map_err(|error| {
         SamlError::AesCbcEncryption(format!("A256GCM key init error: {}", error))
     })?;
-    let nonce_ref = Nonce::from_slice(nonce);
-    let ciphertext = cipher.encrypt(nonce_ref, data).map_err(|error| {
+    let nonce_ref =
+        Nonce::from(<[u8; 12]>::try_from(nonce).map_err(|_| SamlError::InvalidIvLength(12))?);
+    let ciphertext = cipher.encrypt(&nonce_ref, data).map_err(|error| {
         SamlError::AesCbcEncryption(format!("A256GCM encryption error: {}", error))
     })?;
 
@@ -275,9 +277,10 @@ pub fn decrypt_a128gcm(data: &[u8], key: &[u8], nonce: &[u8]) -> Result<Vec<u8>,
 
     let cipher = <Aes128Gcm as aes_gcm::aead::KeyInit>::new_from_slice(key)
         .map_err(|error| SamlError::Other(format!("A128GCM key init error: {}", error)))?;
-    let nonce_ref = Nonce::from_slice(nonce);
+    let nonce_ref =
+        Nonce::from(<[u8; 12]>::try_from(nonce).map_err(|_| SamlError::InvalidIvLength(12))?);
     cipher
-        .decrypt(nonce_ref, data)
+        .decrypt(&nonce_ref, data)
         .map_err(|error| SamlError::Other(format!("A128GCM decryption error: {}", error)))
 }
 
@@ -294,9 +297,10 @@ pub fn decrypt_a256gcm(data: &[u8], key: &[u8], nonce: &[u8]) -> Result<Vec<u8>,
 
     let cipher = <Aes256Gcm as aes_gcm::aead::KeyInit>::new_from_slice(key)
         .map_err(|error| SamlError::Other(format!("A256GCM key init error: {}", error)))?;
-    let nonce_ref = Nonce::from_slice(nonce);
+    let nonce_ref =
+        Nonce::from(<[u8; 12]>::try_from(nonce).map_err(|_| SamlError::InvalidIvLength(12))?);
     cipher
-        .decrypt(nonce_ref, data)
+        .decrypt(&nonce_ref, data)
         .map_err(|error| SamlError::Other(format!("A256GCM decryption error: {}", error)))
 }
 

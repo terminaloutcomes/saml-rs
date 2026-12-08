@@ -33,7 +33,8 @@ fn build_response_xml(
     .to_vec();
 
     let signing_key: std::sync::Arc<SamlSigningKey> =
-        SamlSigningKey::from(generate_private_key()).into();
+        SamlSigningKey::from(generate_private_key().expect("failed to generate test private key"))
+            .into();
     let signing_cert = saml_rs::cert::gen_self_signed_certificate("idp.example.com")
         .expect("failed to generate self-signed certificate for test response parsing");
 
