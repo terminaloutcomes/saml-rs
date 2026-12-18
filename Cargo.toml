@@ -53,7 +53,7 @@ chrono = { workspace = true }
 elliptic-curve = { version = "0.13.8", features = ["serde", "ecdh", "sec1"] }
 hmac = "0.13"
 inflate = { workspace = true }
-k256 = { version = "0.13.4", features = ["ecdh", "ecdsa", "pkcs8", "serde"] }
+k256 = { version = "0.14.0", features = ["ecdh", "ecdsa", "pkcs8", "serde"] }
 log = { workspace = true }
 quick-xml = "0.39.1"
 rand = "0.10"
