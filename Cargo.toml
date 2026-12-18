@@ -57,7 +57,7 @@ k256 = { version = "0.14.0", features = ["ecdh", "ecdsa", "pkcs8", "serde"] }
 log = { workspace = true }
 quick-xml = "0.39.1"
 rand = "0.10"
-rsa = "0.9"
+rsa = "0.10"
 serde = { workspace = true }
 sha1 = { package = "sha-1", version = "0.10" }
 sha2 = "0.10"
